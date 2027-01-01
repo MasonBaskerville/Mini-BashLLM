@@ -491,6 +491,72 @@ matrix_silu(){
     done
 }
 
+matrix_sqrt(){
+    local -n matA=$1
+    local -n output=$1
+
+    local i j
+
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            if (( ${matA[$i,$j]} < 0 )); then
+                echo "Error: negatives cannot be rooted, abandoning operation, proceeding to next operation" >&2
+                return 1
+            fi
+        done
+    done
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", sqrt(a) }')
+        done
+    done
+}
+
+matrix_square(){
+    local -n matA=$1
+    local -n output=$2
+    local i j
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", a ^ 2 }')
+        done
+    done
+}
+
+matrix_rms(){
+    local -n matA=$1
+    local -n output=$2
+
+    local i j
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    local sum=0
+    local part=0
+
+
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", a ^ 2 }')
+        done
+    done
+
+    for ((i=0; i<r-1; i++)); do
+        for ((j=0; j<c-1; j++)); do
+            sum=$(awk -v sum=$sum -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", sum + a }')
+        done
+    done
+    output=$(awk -v sum=$sum r=$r c=$c 'BEGIN { printf "%.16f\n", sqrt( sum / ( r * c ) ) }' )
+            
+}
 
 
 matrix_print(){
@@ -517,6 +583,6 @@ declare -A num
 
 matrix_rand matrixA "$rows" "$cols"
 matrix_0 matrixB "$rows" "$cols"
-matrix_silu matrixA matrixB
-
+matrix_sqrt matrixA matrixB
 matrix_print matrixB
+
