@@ -1,6 +1,8 @@
 
 rows=3
 cols=3
+min=-1
+max=1
 #matrix init
 matrix_rand(){
 
@@ -314,6 +316,182 @@ matrix_mean(){
 
 }
 
+matrix_max(){
+    local -n matA=$1
+    local -n target=$2
+    local i j
+
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    local max=${matA[0,0]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            if [[ $(awk -v a="${matA[$i,$j]}" -v b=$max 'BEGIN { if (a > b) print 1; else print 0 }') == 1 ]]; then
+                max=${matA[$i,$j]}
+            fi
+        done
+    done
+    target=$max
+    
+
+}
+
+matrix_min(){
+    local -n matA=$1
+    local -n target=$2
+    local i j
+
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    local min=${matA[0,0]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            if [[ $(awk -v a="${matA[$i,$j]}" -v b=$min 'BEGIN { if (a < b) print 1; else print 0 }') == 1 ]]; then
+                min=${matA[$i,$j]}
+            fi
+        done
+    done
+    target=$min
+}
+
+matrix_abs(){
+    local -n matA=$1
+    local -n output=$2
+    local i j
+
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    local num
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            num=${matA[$i,$j]}
+            if [[ $(awk -v n="$num" 'BEGIN { print (n < 0) }') -eq 1 ]]; then
+                num=$( awk -v a=$num 'BEGIN { printf "%.16f\n", a * -1 }')
+                output[$i,$j]=$num
+            else
+                output[$i,$j]=${matA[$i,$j]}
+            fi
+        done
+    done
+}
+
+matrix_negate(){
+    local -n matA=$1
+    local -n output=$2
+    local i j
+
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do 
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", a * -1 }')
+        done
+    done
+}       
+
+matrix_clip(){
+    local -n matA=$1
+    local -n output=$2
+    local  min=$3
+    local  max=$4
+
+    local i j
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            if [[ $(awk -v n="${matA[$i,$j]}" -v min=$min 'BEGIN { print (n < min) }') -eq 1 ]]; then
+                output[$i,$j]=-1
+            elif [[ $(awk -v n="${matA[$i,$j]}" -v max=$max 'BEGIN { print (n > max) }') -eq 1 ]]; then
+                output[$i,$j]=1
+            else
+                output[$i,$j]=${matA[$i,$j]}
+            fi
+        done
+    done
+            
+}
+matrix_exp(){
+    local -n matA=$1
+    local -n output=$2
+
+    local i j
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", exp(a) }')
+        done
+    done
+}
+matrix_div(){
+    local -n matA=$1
+    local -n matB=$2
+    local -n output=$3
+
+    local i j
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    if [[ "$r" != ${matB[rows]} || "$c" != ${matB[cols]} ]]; then
+        echo "Error: matrix dimension mismatch." >&2
+        return 1
+    fi
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+        if [[ ${matB[$i,$j]} == 0 ]]; then
+            echo "cannot divide by 0." >&2
+            return 1
+        fi
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" -v b="${matB[$i,$j]}" 'BEGIN { printf "%.16f\n", a / b }')
+        done
+    done
+}
+
+matrix_sigmoid(){
+    local -n matA=$1
+    local -n output=$2
+
+    local i j
+
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", 1 / ( 1 + exp(-a)  ) }')
+        done
+    done
+
+}
+
+matrix_silu(){
+    local -n matA=$1
+    local -n output=$2
+
+    local i j
+
+    local r=${matA[rows]}
+    local c=${matA[cols]}
+
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", a * ( 1 / ( 1 + exp(-a) ) ) }')
+        done
+    done
+}
+
+
 
 matrix_print(){
     local -n target=$1
@@ -331,14 +509,14 @@ matrix_print(){
 }
 
 
+
 declare -A matrixA
 declare -A matrixB
+declare -A matrixC
 declare -A num
 
 matrix_rand matrixA "$rows" "$cols"
-matrix_rand matrixB "$rows" "$cols"
+matrix_0 matrixB "$rows" "$cols"
+matrix_silu matrixA matrixB
 
-matrix_mean matrixA num
-
-echo "$num"
-
+matrix_print matrixB
