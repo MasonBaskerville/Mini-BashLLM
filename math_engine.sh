@@ -493,7 +493,7 @@ matrix_silu(){
 
 matrix_sqrt(){
     local -n matA=$1
-    local -n output=$1
+    local -n output=$2
 
     local i j
 
@@ -502,7 +502,8 @@ matrix_sqrt(){
 
     for ((i=0; i<r; i++)); do
         for ((j=0; j<c; j++)); do
-            if (( ${matA[$i,$j]} < 0 )); then
+            #echo "${matA[$i,$j]}" used to debug
+            if [[ $(awk -v a="${matA[$i,$j]}" 'BEGIN { print ( a < 0 ) }') -eq 1 ]]; then
                 echo "Error: negatives cannot be rooted, abandoning operation, proceeding to next operation" >&2
                 return 1
             fi
@@ -533,10 +534,13 @@ matrix_square(){
 matrix_rms(){
     local -n matA=$1
     local -n output=$2
+    declare -A temp
 
     local i j
     local r=${matA[rows]}
     local c=${matA[cols]}
+
+    matrix_0 temp "$r" "$c"
 
     local sum=0
     local part=0
@@ -545,16 +549,16 @@ matrix_rms(){
 
     for ((i=0; i<r; i++)); do
         for ((j=0; j<c; j++)); do
-            output[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", a ^ 2 }')
+            temp[$i,$j]=$(awk -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", a ^ 2 }')
         done
     done
 
-    for ((i=0; i<r-1; i++)); do
-        for ((j=0; j<c-1; j++)); do
-            sum=$(awk -v sum=$sum -v a="${matA[$i,$j]}" 'BEGIN { printf "%.16f\n", sum + a }')
+    for ((i=0; i<r; i++)); do
+        for ((j=0; j<c; j++)); do
+            sum=$(awk -v sum=$sum -v a="${temp[$i,$j]}" 'BEGIN { printf "%.16f\n", sum + a }')
         done
     done
-    output=$(awk -v sum=$sum r=$r c=$c 'BEGIN { printf "%.16f\n", sqrt( sum / ( r * c ) ) }' )
+    output=$(awk -v sum=$sum -v a=$r -v b=$c 'BEGIN { printf "%.16f\n", sqrt( sum / ( a * b ) ) }' )
             
 }
 
